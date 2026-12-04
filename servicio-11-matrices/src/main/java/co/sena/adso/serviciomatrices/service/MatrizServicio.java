@@ -13,7 +13,7 @@ public class MatrizServicio {
 
     public BigDecimal determinante(List<List<BigDecimal>> matriz) {
         validarSolicitud(matriz);
-        validarDimension(matriz);
+        validarDimensionDeterminante(matriz);
 
         BigDecimal resultado = matriz.size() == 2
                 ? determinante2x2(matriz)
@@ -22,27 +22,72 @@ public class MatrizServicio {
         return resultado.setScale(ESCALA, RoundingMode.HALF_UP);
     }
 
+    public List<List<BigDecimal>> inversa(List<List<BigDecimal>> matriz) {
+        validarSolicitud(matriz);
+        validarDimensionInversa(matriz);
+
+        BigDecimal a = matriz.get(0).get(0);
+        BigDecimal b = matriz.get(0).get(1);
+        BigDecimal c = matriz.get(1).get(0);
+        BigDecimal d = matriz.get(1).get(1);
+
+        BigDecimal det = a.multiply(d).subtract(b.multiply(c));
+        if (det.compareTo(BigDecimal.ZERO) == 0) {
+            throw new ApiException("MATRIZ_SINGULAR", "La matriz es singular: el determinante es 0.");
+        }
+
+        BigDecimal invA = dividir(d, det);
+        BigDecimal invB = dividir(b.negate(), det);
+        BigDecimal invC = dividir(c.negate(), det);
+        BigDecimal invD = dividir(a, det);
+
+        return List.of(
+                List.of(invA, invB),
+                List.of(invC, invD)
+        );
+    }
+
+    private BigDecimal dividir(BigDecimal numerador, BigDecimal denominador) {
+        return numerador.divide(denominador, ESCALA, RoundingMode.HALF_UP);
+    }
+
     // Presencia y tipos: matriz no nula, filas no nulas, elementos no nulos
     private void validarSolicitud(List<List<BigDecimal>> matriz) {
         if (matriz == null) {
             throw new ApiException("SOLICITUD_INVALIDA", "El campo 'matriz' es obligatorio.");
         }
         for (List<BigDecimal> fila : matriz) {
-            if (fila == null || fila.stream().anyMatch(e -> e == null)) {
+            if (fila == null) {
                 throw new ApiException("SOLICITUD_INVALIDA",
                         "La matriz solo puede contener filas con números.");
+            }
+            for (BigDecimal elemento : fila) {
+                if (elemento == null) {
+                    throw new ApiException("SOLICITUD_INVALIDA",
+                            "La matriz solo puede contener filas con números.");
+                }
             }
         }
     }
 
     // Cuadrada y de tamaño 2x2 o 3x3
-    private void validarDimension(List<List<BigDecimal>> matriz) {
+    private void validarDimensionDeterminante(List<List<BigDecimal>> matriz) {
         int n = matriz.size();
         boolean tamanoValido = n == 2 || n == 3;
         boolean cuadrada = matriz.stream().allMatch(fila -> fila.size() == n);
         if (!tamanoValido || !cuadrada) {
             throw new ApiException("DIMENSION_INVALIDA",
                     "La matriz debe ser cuadrada de tamaño 2x2 o 3x3.");
+        }
+    }
+
+    // Solo 2x2
+    private void validarDimensionInversa(List<List<BigDecimal>> matriz) {
+        int n = matriz.size();
+        boolean es2x2 = n == 2 && matriz.stream().allMatch(fila -> fila.size() == 2);
+        if (!es2x2) {
+            throw new ApiException("DIMENSION_INVALIDA",
+                    "La matriz debe ser de tamaño 2x2.");
         }
     }
 
